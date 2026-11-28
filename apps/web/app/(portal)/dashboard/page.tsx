@@ -32,6 +32,7 @@ import {
   Flame,
 } from 'lucide-react'
 import { DeviceQrModal } from '@/components/DeviceQrModal'
+import { BusinessStatsChart } from '@/components/BusinessStatsChart'
 import { FileSharesSection } from '@/components/portal/FileSharesSection'
 
 import Logo from '@/components/Logo'
@@ -414,6 +415,8 @@ export default function ClientDashboardPage() {
   const [stats, setStats] = useState<ClientStats | null>(null)
   const [devices, setDevices] = useState<ClientDevice[]>([])
   const [loadingData, setLoadingData] = useState(true)
+  const [rangeDays, setRangeDays] = useState<number>(30)
+  const [loadingChart, setLoadingChart] = useState(false)
   const [error, setError] = useState('')
   const [showPasswordModal, setShowPasswordModal] = useState(false)
 
@@ -424,7 +427,7 @@ export default function ClientDashboardPage() {
     try {
       const [profileRes, statsRes, devicesRes] = await Promise.all([
         clientApi.getMe(token),
-        clientApi.getMyStats(token),
+        clientApi.getMyStats(token, rangeDays),
         clientApi.getMyDevices(token),
       ])
       setBusiness(profileRes)
@@ -435,7 +438,21 @@ export default function ClientDashboardPage() {
     } finally {
       setLoadingData(false)
     }
-  }, [token])
+  }, [token, rangeDays])
+
+  async function handleChangeRange(newDays: number) {
+    setRangeDays(newDays)
+    if (!token) return
+    setLoadingChart(true)
+    try {
+      const statsRes = await clientApi.getMyStats(token, newDays)
+      setStats(prev => prev ? { ...prev, ...statsRes } : statsRes)
+    } catch (err: unknown) {
+      console.error('Error fetching stats for range:', err)
+    } finally {
+      setLoadingChart(false)
+    }
+  }
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
@@ -595,6 +612,17 @@ export default function ClientDashboardPage() {
               <p className="text-xs text-[#78716C] mt-1">Dispositivos físicos 3D con chip NFC</p>
             </div>
           </div>
+        </section>
+
+        {/* Gráfica de evolución diaria y analítica por soporte */}
+        <section>
+          <BusinessStatsChart
+            daily={stats?.daily ?? []}
+            byDevice={stats?.byDevice ?? []}
+            rangeDays={rangeDays}
+            onChangeRange={handleChangeRange}
+            loading={loadingChart || loadingData}
+          />
         </section>
 
         {/* Sección de Dispositivos / Stands NFC */}
