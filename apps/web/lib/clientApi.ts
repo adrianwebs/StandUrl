@@ -11,11 +11,36 @@ export interface BusinessProfile {
   deviceCount: number
 }
 
+export interface DailyStat {
+  date: string
+  total: number
+  nfc: number
+  qr: number
+  unknown: number
+}
+
+export interface DeviceStatSummary {
+  deviceId: string
+  label: string
+  token: string
+  modelType: string
+  destinationUrl: string
+  totalScans: number
+  nfcScans: number
+  qrScans: number
+}
+
 export interface ClientStats {
   thisMonth: number
   lastMonth: number
   trendPercent: number
   totalDevices: number
+  rangeDays?: number
+  totalPeriodScans?: number
+  totalNfc?: number
+  totalQr?: number
+  daily?: DailyStat[]
+  byDevice?: DeviceStatSummary[]
 }
 
 export interface ClientDevice {
@@ -70,7 +95,7 @@ async function apiFetch<T>(path: string, token: string, options?: RequestInit): 
 
 export const clientApi = {
   getMe: (token: string) => apiFetch<BusinessProfile>('/api/businesses/me', token),
-  getMyStats: (token: string) => apiFetch<ClientStats>('/api/businesses/me/stats', token),
+  getMyStats: (token: string, days: number = 30) => apiFetch<ClientStats>(`/api/businesses/me/stats?days=${days}`, token),
   getMyDevices: (token: string) => apiFetch<ClientDevice[]>('/api/devices', token),
   updateDevice: (token: string, deviceId: string, payload: { destinationUrl?: string; label?: string; status?: string }) =>
     apiFetch<ClientDevice>('/api/devices/' + deviceId, token, { method: 'PATCH', body: JSON.stringify(payload) }),
