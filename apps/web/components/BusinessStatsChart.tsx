@@ -9,7 +9,6 @@ import {
   Calendar,
   Layers,
   Sparkles,
-  ArrowUpRight,
   Info,
 } from 'lucide-react'
 
@@ -39,19 +38,22 @@ export function BusinessStatsChart({
   const qrRatio = totalScans > 0 ? Math.round((totalQr / totalScans) * 100) : 0
   const avgPerDay = daily.length > 0 ? (totalScans / daily.length).toFixed(1) : '0'
 
-  // Valor máximo para escalar las barras
-  const maxDayVal = Math.max(
+  // Valor máximo para la escala vertical
+  const rawMax = Math.max(
     ...daily.map(d => {
       if (filterSource === 'nfc') return d.nfc
       if (filterSource === 'qr') return d.qr
       return d.total
     }),
-    4 // Mínimo para que haya escala visual agradable si hay pocos datos
+    0
   )
+  const maxVal = rawMax === 0 ? 5 : rawMax <= 4 ? 5 : Math.ceil(rawMax * 1.15)
+  const midVal = Math.round(maxVal / 2)
 
   const hoveredDay = hoveredIndex !== null && daily[hoveredIndex] ? daily[hoveredIndex] : null
 
-  const formatDateLabel = (dateStr: string) => {
+  const formatDateLabel = (dateStr: string, isLast: boolean) => {
+    if (isLast) return 'Hoy'
     try {
       const parts = dateStr.split('-')
       if (parts.length === 3) {
@@ -82,6 +84,10 @@ export function BusinessStatsChart({
     }
   }
 
+  // Ancho dinámico de barra según número de días
+  const barMaxWidthClass =
+    rangeDays <= 7 ? 'max-w-[44px]' : rangeDays <= 14 ? 'max-w-[32px]' : 'max-w-[18px]'
+
   return (
     <div className="bg-white border border-[#E7E5E4] rounded-3xl p-5 sm:p-7 shadow-xs space-y-6">
       {/* Cabecera del gráfico */}
@@ -95,9 +101,24 @@ export function BusinessStatsChart({
               Evolución diaria de escaneos
             </h2>
           </div>
-          <p className="text-xs text-[#78716C] mt-1">
-            Visualiza por días cuántos clientes han interactuado con tus stands mediante NFC o QR.
-          </p>
+          {/* Subtítulo con altura fija para que NUNCA cause saltos de layout */}
+          <div className="h-5 flex items-center mt-1">
+            {hoveredDay ? (
+              <p className="text-xs font-semibold text-[#111827] flex items-center gap-2 truncate">
+                <span className="capitalize">{formatFullDate(hoveredDay.date)}:</span>
+                <span className="text-[#B45309] font-bold">
+                  {hoveredDay.total} escaneos
+                </span>
+                <span className="text-[#78716C] font-normal hidden sm:inline">
+                  ({hoveredDay.nfc} NFC · {hoveredDay.qr} QR)
+                </span>
+              </p>
+            ) : (
+              <p className="text-xs text-[#78716C]">
+                Pasa el ratón sobre cualquier día para ver el desglose en tiempo real.
+              </p>
+            )}
+          </div>
         </div>
 
         {/* Selector de rango de días */}
@@ -123,11 +144,11 @@ export function BusinessStatsChart({
         </div>
       </div>
 
-      {/* Métricas destacadas del periodo y filtros de fuente */}
+      {/* Métricas destacadas del periodo y filtros interactivos */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div
           onClick={() => setFilterSource('all')}
-          className={`cursor-pointer border rounded-2xl p-3.5 transition-all ${
+          className={`cursor-pointer border rounded-2xl p-3.5 transition-all select-none ${
             filterSource === 'all'
               ? 'bg-[#F3EFE6]/60 border-[#B45309]/50 shadow-2xs'
               : 'bg-[#FBFBF9] border-[#E7E5E4] hover:border-[#D6D3D1]'
@@ -145,9 +166,9 @@ export function BusinessStatsChart({
 
         <div
           onClick={() => setFilterSource('nfc')}
-          className={`cursor-pointer border rounded-2xl p-3.5 transition-all ${
+          className={`cursor-pointer border rounded-2xl p-3.5 transition-all select-none ${
             filterSource === 'nfc'
-              ? 'bg-amber-50 border-amber-300 shadow-2xs'
+              ? 'bg-amber-50 border-amber-400 shadow-2xs'
               : 'bg-[#FBFBF9] border-[#E7E5E4] hover:border-amber-200'
           }`}
         >
@@ -163,7 +184,7 @@ export function BusinessStatsChart({
 
         <div
           onClick={() => setFilterSource('qr')}
-          className={`cursor-pointer border rounded-2xl p-3.5 transition-all ${
+          className={`cursor-pointer border rounded-2xl p-3.5 transition-all select-none ${
             filterSource === 'qr'
               ? 'bg-[#18181B] text-white border-[#18181B] shadow-2xs'
               : 'bg-[#FBFBF9] border-[#E7E5E4] hover:border-[#18181B]'
@@ -207,112 +228,155 @@ export function BusinessStatsChart({
         </div>
       </div>
 
-      {/* Gráfico de barras interactivo */}
+      {/* Contenedor del Gráfico con ejes fijos y tooltips flotantes sin mover el layout */}
       <div className="relative pt-6 pb-2">
-        {/* Tooltip flotante superior si se hace hover */}
-        {hoveredDay && (
-          <div className="mb-4 bg-[#18181B] text-white px-4 py-2.5 rounded-2xl shadow-xl flex items-center justify-between gap-4 animate-in fade-in zoom-in-95 duration-150">
-            <div>
-              <p className="text-xs font-medium text-gray-300 capitalize">
-                {formatFullDate(hoveredDay.date)}
-              </p>
-              <p className="text-sm font-extrabold text-white">
-                {hoveredDay.total} escaneos en total
-              </p>
-            </div>
-            <div className="flex items-center gap-3 text-xs border-l border-zinc-700 pl-3">
-              <div className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#F59E0B]" />
-                <span className="text-gray-300">NFC:</span>
-                <span className="font-bold text-white">{hoveredDay.nfc}</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-zinc-400" />
-                <span className="text-gray-300">QR:</span>
-                <span className="font-bold text-white">{hoveredDay.qr}</span>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Zona de dibujo de barras */}
-        <div className="h-56 flex items-end gap-1.5 sm:gap-2 px-1 relative border-b border-[#E7E5E4]">
-          {/* Líneas de referencia horizontales */}
-          <div className="absolute inset-0 flex flex-col justify-between pointer-events-none opacity-40">
-            <div className="border-b border-dashed border-[#E7E5E4] w-full" />
-            <div className="border-b border-dashed border-[#E7E5E4] w-full" />
-            <div className="border-b border-dashed border-[#E7E5E4] w-full" />
+        <div className="flex">
+          {/* Eje Y con valores numéricos */}
+          <div className="w-7 shrink-0 flex flex-col justify-between text-[10px] text-[#A8A29E] font-mono font-medium pb-8 pr-2 text-right select-none">
+            <span>{maxVal}</span>
+            <span>{midVal}</span>
+            <span>0</span>
           </div>
 
-          {daily.map((day, idx) => {
-            const isHovered = hoveredIndex === idx
-            let val = day.total
-            if (filterSource === 'nfc') val = day.nfc
-            if (filterSource === 'qr') val = day.qr
+          {/* Área interactiva del gráfico */}
+          <div className="relative flex-1">
+            {/* Líneas guía horizontales de fondo */}
+            <div className="absolute inset-0 bottom-8 flex flex-col justify-between pointer-events-none">
+              <div className="border-b border-[#E7E5E4]/60 w-full" />
+              <div className="border-b border-dashed border-[#E7E5E4]/60 w-full" />
+              <div className="border-b border-[#E7E5E4] w-full" />
+            </div>
 
-            const heightPercent = maxDayVal > 0 ? Math.round((val / maxDayVal) * 100) : 0
-            const minHeightPercent = val > 0 ? Math.max(heightPercent, 8) : 2
+            {/* Columnas del gráfico */}
+            <div className="h-56 flex items-end gap-1 sm:gap-1.5 pb-8 relative">
+              {daily.map((day, idx) => {
+                const isHovered = hoveredIndex === idx
+                let val = day.total
+                if (filterSource === 'nfc') val = day.nfc
+                if (filterSource === 'qr') val = day.qr
 
-            // Desglose proporcional dentro de la barra si vemos "all"
-            const nfcHeight = val > 0 ? (day.nfc / val) * 100 : 0
-            const qrHeight = val > 0 ? (day.qr / val) * 100 : 0
+                const heightPercent = maxVal > 0 ? (val / maxVal) * 100 : 0
 
-            return (
-              <div
-                key={day.date}
-                className="flex-1 h-full flex flex-col justify-end items-center group relative cursor-pointer"
-                onMouseEnter={() => setHoveredIndex(idx)}
-                onMouseLeave={() => setHoveredIndex(null)}
-              >
-                {/* Indicador de valor arriba de la barra en hover */}
-                {isHovered && val > 0 && (
-                  <span className="absolute -top-7 text-[11px] font-black bg-[#18181B] text-white px-2 py-0.5 rounded-lg shadow-sm">
-                    {val}
-                  </span>
-                )}
+                // Proporciones de NFC y QR
+                const nfcHeight = val > 0 ? (day.nfc / val) * 100 : 0
+                const qrHeight = val > 0 ? (day.qr / val) * 100 : 0
 
-                {/* Barra interactiva */}
-                <div
-                  className={`w-full max-w-[28px] rounded-t-lg overflow-hidden transition-all duration-200 flex flex-col justify-end ${
-                    isHovered ? 'scale-y-[1.03] shadow-md ring-2 ring-[#B45309]' : ''
-                  }`}
-                  style={{
-                    height: `${minHeightPercent}%`,
-                    backgroundColor: val === 0 ? '#F3EFE6' : undefined,
-                  }}
-                >
-                  {val === 0 ? (
-                    <div className="w-full h-full bg-[#E5DFD3]/40" />
-                  ) : filterSource === 'nfc' ? (
-                    <div className="w-full h-full bg-[#D97706] hover:bg-[#B45309] transition-colors" />
-                  ) : filterSource === 'qr' ? (
-                    <div className="w-full h-full bg-[#18181B] hover:bg-[#27272A] transition-colors" />
-                  ) : (
-                    // Barra apilada NFC (ámbar) + QR (carbón)
-                    <div className="w-full h-full flex flex-col-reverse">
+                // Decidir si mostrar etiqueta en el eje X
+                const isLast = idx === daily.length - 1
+                const showLabel =
+                  daily.length <= 7 ||
+                  (daily.length <= 14 && idx % 2 === 0) ||
+                  (daily.length > 14 && (idx % 5 === 0 || isLast))
+
+                // Ajuste inteligente para evitar que el tooltip se corte en los bordes
+                const tooltipPosClass =
+                  idx <= 1
+                    ? 'left-0 translate-x-0'
+                    : idx >= daily.length - 2
+                    ? 'right-0 translate-x-0'
+                    : 'left-1/2 -translate-x-1/2'
+
+                const arrowPosClass =
+                  idx <= 1
+                    ? 'left-4'
+                    : idx >= daily.length - 2
+                    ? 'right-4'
+                    : 'left-1/2 -translate-x-1/2'
+
+                return (
+                  <div
+                    key={day.date}
+                    className="flex-1 h-full flex flex-col justify-end items-center relative group cursor-pointer"
+                    onMouseEnter={() => setHoveredIndex(idx)}
+                    onMouseLeave={() => setHoveredIndex(null)}
+                  >
+                    {/* Fondo resaltado de la columna al pasar el ratón (efecto columna activa) */}
+                    <div
+                      className={`absolute inset-x-0.5 top-0 bottom-8 rounded-xl transition-colors duration-150 pointer-events-none ${
+                        isHovered ? 'bg-[#F3EFE6]/70' : 'group-hover:bg-[#F3EFE6]/25'
+                      }`}
+                    />
+
+                    {/* Popover flotante absoluto: NO empuja ni mueve nada de la página */}
+                    {isHovered && (
                       <div
-                        style={{ height: `${nfcHeight}%` }}
-                        className="w-full bg-[#D97706] transition-all"
-                        title={`NFC: ${day.nfc}`}
-                      />
-                      <div
-                        style={{ height: `${qrHeight}%` }}
-                        className="w-full bg-[#18181B] transition-all"
-                        title={`QR: ${day.qr}`}
-                      />
+                        className={`absolute bottom-[calc(100%-1.5rem)] z-30 pointer-events-none bg-[#18181B] text-white px-3.5 py-2 rounded-2xl shadow-2xl text-xs whitespace-nowrap animate-in fade-in zoom-in-95 duration-100 ${tooltipPosClass}`}
+                      >
+                        <p className="text-[10px] text-zinc-400 capitalize font-medium">
+                          {formatFullDate(day.date)}
+                        </p>
+                        <p className="font-extrabold text-white text-sm my-0.5">
+                          {val} {val === 1 ? 'escaneo' : 'escaneos'}
+                        </p>
+                        <div className="flex items-center gap-3 text-[11px] pt-1 mt-1 border-t border-zinc-700/80">
+                          <span className="flex items-center gap-1 text-amber-400 font-semibold">
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                            {day.nfc} NFC
+                          </span>
+                          <span className="flex items-center gap-1 text-zinc-300 font-semibold">
+                            <span className="w-1.5 h-1.5 rounded-full bg-zinc-300" />
+                            {day.qr} QR
+                          </span>
+                        </div>
+                        {/* Flechita decorativa inferior del popover */}
+                        <div
+                          className={`absolute top-full border-4 border-transparent border-t-[#18181B] ${arrowPosClass}`}
+                        />
+                      </div>
+                    )}
+
+                    {/* Barra de datos */}
+                    <div
+                      className="w-full flex justify-center z-10"
+                      style={{ height: `${heightPercent}%` }}
+                    >
+                      {val > 0 && (
+                        <div
+                          className={`w-full ${barMaxWidthClass} h-full rounded-t-md overflow-hidden transition-all duration-200 flex flex-col justify-end shadow-2xs ${
+                            isHovered ? 'brightness-110 shadow-sm ring-1 ring-amber-500/40' : ''
+                          }`}
+                        >
+                          {filterSource === 'nfc' ? (
+                            <div className="w-full h-full bg-[#D97706]" />
+                          ) : filterSource === 'qr' ? (
+                            <div className="w-full h-full bg-[#18181B]" />
+                          ) : (
+                            <div className="w-full h-full flex flex-col-reverse">
+                              {day.nfc > 0 && (
+                                <div
+                                  style={{ height: `${nfcHeight}%` }}
+                                  className="w-full bg-[#D97706]"
+                                />
+                              )}
+                              {day.qr > 0 && (
+                                <div
+                                  style={{ height: `${qrHeight}%` }}
+                                  className="w-full bg-[#18181B]"
+                                />
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
 
-                {/* Etiqueta de fecha reducida */}
-                {(daily.length <= 14 || idx % Math.ceil(daily.length / 7) === 0 || idx === daily.length - 1) && (
-                  <span className="text-[10px] text-[#A8A29E] group-hover:text-[#111827] font-semibold mt-2 truncate max-w-full">
-                    {formatDateLabel(day.date)}
-                  </span>
-                )}
-              </div>
-            )
-          })}
+                    {/* Etiqueta de fecha fija en el eje X */}
+                    <div className="absolute -bottom-6 inset-x-0 flex justify-center pointer-events-none">
+                      {showLabel && (
+                        <span
+                          className={`text-[10px] font-medium truncate ${
+                            isHovered ? 'text-[#111827] font-bold' : 'text-[#A8A29E]'
+                          }`}
+                        >
+                          {formatDateLabel(day.date, isLast)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
         </div>
       </div>
 
