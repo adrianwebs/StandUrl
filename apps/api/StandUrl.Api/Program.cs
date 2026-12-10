@@ -58,10 +58,17 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidateLifetime = true,
             ClockSkew = TimeSpan.Zero
         };
-    });
+    })
+    // Integraciones servidor-a-servidor: cabecera X-Api-Key (solo se usa en /api/integrations)
+    .AddScheme<ApiKeyAuthenticationOptions, ApiKeyAuthenticationHandler>(ApiKeyDefaults.Scheme, _ => { });
 
 builder.Services.AddAuthorization(options =>
 {
+    options.AddPolicy(ApiKeyDefaults.PolicyName, policy =>
+        policy.AddAuthenticationSchemes(ApiKeyDefaults.Scheme)
+              .RequireAuthenticatedUser()
+              .RequireClaim(ApiKeyDefaults.BusinessIdClaim));
+
     options.AddPolicy("SuperAdmin", policy =>
         policy.RequireAssertion(ctx =>
             ctx.User.IsInRole("superadmin") || ctx.User.HasClaim("role", "superadmin")));
@@ -96,6 +103,13 @@ builder.Services.AddRateLimiter(options =>
         o.Window = TimeSpan.FromMinutes(1);
     });
 
+    // Integraciones con clave de API (p. ej. Urban Groove): límite global por minuto
+    options.AddFixedWindowLimiter(IntegrationEndpoints.RateLimitPolicy, o =>
+    {
+        o.PermitLimit = builder.Configuration.GetValue<int>("RateLimit:IntegrationsMaxRequestsPerMinute", 300);
+        o.Window = TimeSpan.FromMinutes(1);
+    });
+
     options.RejectionStatusCode = 429;
 });
 
@@ -126,6 +140,8 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+    // Los tests de integración usan SQLite en memoria y crean el esquema ellos mismos
+    if (db.Database.IsSqlServer())
     try
     {
         logger.LogInformation("Aplicando migraciones automáticas de Entity Framework Core...");
@@ -147,6 +163,7 @@ app.MapBusinessEndpoints();
 app.MapDeviceEndpoints();
 app.MapProtoRequestEndpoints();
 app.MapAdminEndpoints();
+app.MapIntegrationEndpoints();
 app.MapFileEndpoints();
 app.MapDownloadEndpoints();
 

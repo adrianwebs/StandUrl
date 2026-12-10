@@ -227,6 +227,66 @@ public static class AdminEndpoints
             return Results.Ok(new { device.Id, device.Token, device.Label, device.DestinationUrl, device.Status, device.ModelType });
         }).WithName("AdminUpdateDevice");
 
+        // POST /api/admin/businesses/{id}/api-keys — la clave completa solo se devuelve aquí
+        group.MapPost("/businesses/{id:guid}/api-keys", async (Guid id, CreateApiKeyRequest req, AppDbContext db, ILogger<Program> logger) =>
+        {
+            if (!await db.Businesses.AnyAsync(b => b.Id == id && b.Role != "superadmin"))
+                return Results.NotFound(new { error = "Negocio no encontrado." });
+
+            var name = req.Name?.Trim();
+            if (string.IsNullOrEmpty(name) || name.Length > 100)
+                return Results.BadRequest(new { error = "name es obligatorio y admite hasta 100 caracteres." });
+
+            var key = ApiKeyService.Generate();
+            var apiKey = new ApiKey
+            {
+                BusinessId = id,
+                Name = name,
+                Prefix = ApiKeyService.GetPrefix(key),
+                KeyHash = ApiKeyService.Hash(key)
+            };
+
+            db.ApiKeys.Add(apiKey);
+            await db.SaveChangesAsync();
+
+            logger.LogInformation("Clave de API {KeyId} ({Prefix}…) creada para el negocio {BusinessId}", apiKey.Id, apiKey.Prefix, id);
+
+            return Results.Created($"/api/admin/businesses/{id}/api-keys", new
+            {
+                id = apiKey.Id, name = apiKey.Name, prefix = apiKey.Prefix, key, createdAt = apiKey.CreatedAt
+            });
+        }).WithName("AdminCreateApiKey");
+
+        // GET /api/admin/businesses/{id}/api-keys — sin la clave
+        group.MapGet("/businesses/{id:guid}/api-keys", async (Guid id, AppDbContext db) =>
+        {
+            if (!await db.Businesses.AnyAsync(b => b.Id == id && b.Role != "superadmin"))
+                return Results.NotFound(new { error = "Negocio no encontrado." });
+
+            var keys = await db.ApiKeys.AsNoTracking()
+                .Where(k => k.BusinessId == id)
+                .OrderByDescending(k => k.CreatedAt)
+                .Select(k => new { id = k.Id, name = k.Name, prefix = k.Prefix, createdAt = k.CreatedAt, lastUsedAt = k.LastUsedAt, revokedAt = k.RevokedAt })
+                .ToListAsync();
+            return Results.Ok(keys);
+        }).WithName("AdminListApiKeys");
+
+        // DELETE /api/admin/api-keys/{keyId} — revoca (no borra: queda el rastro)
+        group.MapDelete("/api-keys/{keyId:guid}", async (Guid keyId, AppDbContext db, ILogger<Program> logger) =>
+        {
+            var apiKey = await db.ApiKeys.FirstOrDefaultAsync(k => k.Id == keyId);
+            if (apiKey is null) return Results.NotFound();
+
+            if (apiKey.RevokedAt is null)
+            {
+                apiKey.RevokedAt = DateTime.UtcNow;
+                await db.SaveChangesAsync();
+                logger.LogInformation("Clave de API {KeyId} revocada", keyId);
+            }
+
+            return Results.Ok(new { id = apiKey.Id, revokedAt = apiKey.RevokedAt });
+        }).WithName("AdminRevokeApiKey");
+
         // POST /api/admin/bootstrap — solo en Development o con flag
         group.MapPost("/bootstrap", async (AppDbContext db, IConfiguration config, IHostEnvironment env, ILogger<Program> logger) =>
         {

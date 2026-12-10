@@ -49,3 +49,13 @@ public record CreateFileLinkRequest(
     string RecipientName,
     string? RecipientEmail = null
 );
+
+// ── Claves de API e integraciones ─────────────────────────────────────────────
+
+public record CreateApiKeyRequest(string? Name);
+
+public record UpsertIntegrationDeviceRequest(
+    string? Name,
+    string? DestinationUrl,
+    bool? Active = null
+);
