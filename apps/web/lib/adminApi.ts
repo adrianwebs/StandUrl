@@ -8,6 +8,9 @@ export interface CreateBusinessPayload { name: string; email: string; sector?: s
 export interface UpdateBusinessPayload { name?: string; sector?: string; plan?: string; isActive?: boolean }
 export interface CreateDevicePayload { label: string; destinationUrl: string; modelType?: string }
 export interface UpdateDevicePayload { label?: string; destinationUrl?: string; status?: string }
+export interface ApiKeySummary { id: string; name: string; prefix: string; createdAt: string; lastUsedAt: string | null; revokedAt: string | null }
+/** Respuesta de crear una clave: `key` (clave completa) solo viene aquí, una única vez. */
+export interface CreatedApiKey { id: string; name: string; prefix: string; key: string; createdAt: string }
 
 async function apiFetch<T>(path: string, token: string, options?: RequestInit): Promise<T> {
   const res = await fetch(API_URL + path, {
@@ -47,5 +50,8 @@ export const adminApi = {
   getDevices: (token: string, businessId: string) => apiFetch<DeviceSummary[]>('/api/admin/businesses/' + businessId + '/devices', token),
   createDevice: (token: string, businessId: string, payload: CreateDevicePayload) => apiFetch<DeviceSummary>('/api/admin/businesses/' + businessId + '/devices', token, { method: 'POST', body: JSON.stringify(payload) }),
   updateDevice: (token: string, deviceId: string, payload: UpdateDevicePayload) => apiFetch<DeviceSummary>('/api/admin/devices/' + deviceId, token, { method: 'PATCH', body: JSON.stringify(payload) }),
+  getApiKeys: (token: string, businessId: string) => apiFetch<ApiKeySummary[]>('/api/admin/businesses/' + businessId + '/api-keys', token),
+  createApiKey: (token: string, businessId: string, name: string) => apiFetch<CreatedApiKey>('/api/admin/businesses/' + businessId + '/api-keys', token, { method: 'POST', body: JSON.stringify({ name }) }),
+  revokeApiKey: (token: string, keyId: string) => apiFetch<{ id: string; revokedAt: string | null }>('/api/admin/api-keys/' + keyId, token, { method: 'DELETE' }),
   resendAccess: (token: string, businessId: string) => apiFetch<{ message: string; email?: string }>('/api/admin/businesses/' + businessId + '/resend-access', token, { method: 'POST' }),
 }

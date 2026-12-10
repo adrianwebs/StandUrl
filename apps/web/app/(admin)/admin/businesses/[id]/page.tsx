@@ -7,6 +7,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { adminApi, type BusinessSummary, type DeviceSummary, type CreateDevicePayload } from '@/lib/adminApi'
 import { AdminShell } from '../../_components/AdminShell'
 import { DeviceQrModal } from '@/components/DeviceQrModal'
+import { ApiKeysSection } from '@/components/admin/ApiKeysSection'
 import { QrCode, ExternalLink } from 'lucide-react'
 
 const MODEL_TYPES = ['generico', 'pesa', 'tijeras', 'taza', 'plato']
@@ -238,6 +239,7 @@ export default function BusinessDetailPage() {
                 </tbody>
               </table>
             </div>
+            <ApiKeysSection businessId={business.id} />
           </>
         ) : null}
       </div>
