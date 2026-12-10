@@ -14,6 +14,9 @@ public class Device
     public string ModelType { get; set; } = "generico";     // pesa | tijeras | taza | plato | generico
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
+    /// <summary>Referencia externa opcional (p. ej. id del marco en Urban Groove). Única por negocio.</summary>
+    public string? ExternalRef { get; set; }
+
     public ICollection<Interaction> Interactions { get; set; } = [];
     public ICollection<DestinationHistory> History { get; set; } = [];
 }

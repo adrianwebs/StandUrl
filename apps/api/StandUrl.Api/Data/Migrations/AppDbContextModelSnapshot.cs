@@ -22,6 +22,50 @@ namespace StandUrl.Api.Data.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("StandUrl.Api.Data.Entities.ApiKey", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("KeyHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nchar(64)")
+                        .IsFixedLength();
+
+                    b.Property<DateTime?>("LastUsedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Prefix")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BusinessId");
+
+                    b.HasIndex("KeyHash")
+                        .IsUnique();
+
+                    b.ToTable("ApiKeys");
+                });
+
             modelBuilder.Entity("StandUrl.Api.Data.Entities.Business", b =>
                 {
                     b.Property<Guid>("Id")
@@ -127,6 +171,10 @@ namespace StandUrl.Api.Data.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("ExternalRef")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<string>("Label")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -153,10 +201,12 @@ namespace StandUrl.Api.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("BusinessId");
-
                     b.HasIndex("Token")
                         .IsUnique();
+
+                    b.HasIndex("BusinessId", "ExternalRef")
+                        .IsUnique()
+                        .HasFilter("[ExternalRef] IS NOT NULL");
 
                     b.ToTable("Devices");
                 });
@@ -314,6 +364,17 @@ namespace StandUrl.Api.Data.Migrations
                     b.ToTable("SharedFiles");
                 });
 
+            modelBuilder.Entity("StandUrl.Api.Data.Entities.ApiKey", b =>
+                {
+                    b.HasOne("StandUrl.Api.Data.Entities.Business", "Business")
+                        .WithMany("ApiKeys")
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Business");
+                });
+
             modelBuilder.Entity("StandUrl.Api.Data.Entities.DestinationHistory", b =>
                 {
                     b.HasOne("StandUrl.Api.Data.Entities.Device", "Device")
@@ -382,6 +443,8 @@ namespace StandUrl.Api.Data.Migrations
 
             modelBuilder.Entity("StandUrl.Api.Data.Entities.Business", b =>
                 {
+                    b.Navigation("ApiKeys");
+
                     b.Navigation("Devices");
 
                     b.Navigation("SharedFiles");

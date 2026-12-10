@@ -12,6 +12,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<SharedFile> SharedFiles => Set<SharedFile>();
     public DbSet<FileLink> FileLinks => Set<FileLink>();
     public DbSet<FileLinkEvent> FileLinkEvents => Set<FileLinkEvent>();
+    public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -47,9 +48,31 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .HasDefaultValue("generico")
                 .HasMaxLength(20);
 
+            e.Property(d => d.ExternalRef).HasMaxLength(100);
+            // Único por negocio, solo para dispositivos que tienen referencia externa
+            e.HasIndex(d => new { d.BusinessId, d.ExternalRef })
+                .IsUnique()
+                .HasFilter("[ExternalRef] IS NOT NULL");
+
             e.HasOne(d => d.Business)
                 .WithMany(b => b.Devices)
                 .HasForeignKey(d => d.BusinessId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ── ApiKey ──────────────────────────────────────────────────────────
+        modelBuilder.Entity<ApiKey>(e =>
+        {
+            e.HasKey(k => k.Id);
+            e.HasIndex(k => k.KeyHash).IsUnique();
+            e.HasIndex(k => k.BusinessId);
+            e.Property(k => k.Name).HasMaxLength(100);
+            e.Property(k => k.Prefix).HasMaxLength(8);
+            e.Property(k => k.KeyHash).HasMaxLength(64).IsFixedLength();
+
+            e.HasOne(k => k.Business)
+                .WithMany(b => b.ApiKeys)
+                .HasForeignKey(k => k.BusinessId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

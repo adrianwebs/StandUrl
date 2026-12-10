@@ -15,4 +15,5 @@ public class Business
 
     public ICollection<Device> Devices { get; set; } = [];
     public ICollection<SharedFile> SharedFiles { get; set; } = [];
+    public ICollection<ApiKey> ApiKeys { get; set; } = [];
 }
